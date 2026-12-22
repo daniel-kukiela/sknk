@@ -202,7 +202,10 @@ def _resolve_heartbeat_interval(
     if heartbeat_interval is None:
         return None
     if heartbeat_interval == "auto":
-        return max(10.0, float(ttl_seconds) / 3.0)
+        # ttl/3, at least 10 s so long leases aren't renewed needlessly often, but
+        # never more than half the TTL, so even a short lease is renewed in time.
+        ttl = float(ttl_seconds)
+        return max(0.5, min(max(10.0, ttl / 3.0), ttl / 2.0))
     if isinstance(heartbeat_interval, bool) or not isinstance(heartbeat_interval, (int, float)):
         raise ValueError(
             "heartbeat_interval must be 'auto', None, or a positive finite number of seconds"
@@ -221,10 +224,11 @@ class LeaseHandle:
     propagates, even if releasing fails).
 
     By default (`heartbeat_interval="auto"`), a background daemon thread renews
-    the lease every `max(10, ttl_seconds / 3)` seconds so long training or audit
-    runs never silently lose their lease. Pass `heartbeat_interval=None` to
-    disable background renewal, or a custom positive float in seconds. Errors
-    from background heartbeats are kept in `heartbeat_error` rather than raised.
+    the lease every `ttl_seconds / 3` seconds (at least 10 s, but never more than
+    half the TTL) so long training or audit runs never silently lose their lease.
+    Pass `heartbeat_interval=None` to disable background renewal, or a custom
+    positive float in seconds. Errors from background heartbeats are kept in
+    `heartbeat_error` rather than raised.
     """
 
     def __init__(
@@ -1165,8 +1169,9 @@ class Client:
     ) -> LeaseHandle:
         """Context manager that claims a swarm work lease and releases it automatically.
 
-        Defaults to `heartbeat_interval="auto"` (renews every `max(10, ttl_seconds / 3)`
-        seconds in a background daemon thread so long runs never lose their lease).
+        Defaults to `heartbeat_interval="auto"` (renews every `ttl_seconds / 3` seconds,
+        at least 10 s but never more than half the TTL, in a background daemon thread
+        so long runs never lose their lease).
         Pass `heartbeat_interval=None` to disable background renewal.
         """
         return LeaseHandle(
