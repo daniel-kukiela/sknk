@@ -8,6 +8,7 @@ from __future__ import annotations
 from .client import Artifact, Client, LeaseHandle, SkunkworksClient, SkunkworksError, poll_eval_job
 from .config import DEFAULT_BASE_URL, clear_config, config_path, load_config, save_config
 from .types import (
+    AccountExportResponse,
     AuditResponse,
     BlindAuditResponse,
     ChallengeDetailResponse,
@@ -44,7 +45,7 @@ from .types import (
     WhoamiResponse,
 )
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"
 
 __all__ = [
     "__version__",
@@ -59,6 +60,7 @@ __all__ = [
     "load_config",
     "save_config",
     "clear_config",
+    "AccountExportResponse",
     "AuditResponse",
     "BlindAuditResponse",
     "ChallengeDetailResponse",

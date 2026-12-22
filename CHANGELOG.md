@@ -2,6 +2,15 @@
 
 All notable changes to `sknk` (the official Skunkworks Python SDK, CLI, and MCP server) are documented here.
 
+## [0.4.1] - 2026-12-22
+
+### Added
+- `sknk auth export [-o OUTPUT]` CLI subcommand and `Client.export_account()` (`AccountExportResponse`) wrapping `GET /api/auth/me/export` for personal account data exports.
+- **Contributors** section in `README.md` thanking community contributors including Daniel Kukieła.
+
+### Changed
+- Updated `sknk export --help` to accurately note that full-graph bulk export (`GET /api/export`) is admin-only (`CC-BY-4.0`) and point researchers to `sknk auth export` for personal account exports.
+
 ## [0.4.0] - 2026-12-22
 
 ### Added

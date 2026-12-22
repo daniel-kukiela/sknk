@@ -61,6 +61,7 @@ from ._http import parse_retry_after as parse_retry_after
 from ._http import seg as _seg
 from .config import DEFAULT_BASE_URL, resolve_settings
 from .types import (
+    AccountExportResponse,
     AuditResponse,
     BlindAuditResponse,
     ChallengeDetailResponse,
@@ -458,6 +459,10 @@ class Client:
 
     def whoami(self) -> WhoamiResponse:
         return cast(WhoamiResponse, self.request("GET", "/api/auth/me"))
+
+    def export_account(self) -> AccountExportResponse:
+        """Export personal account data via `/api/auth/me/export` (requires human session)."""
+        return cast(AccountExportResponse, self.request("GET", "/api/auth/me/export"))
 
     def list_trees(self) -> TreesResponse:
         return cast(TreesResponse, self.request("GET", "/api/trees"))

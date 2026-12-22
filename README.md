@@ -125,6 +125,7 @@ sknk revisions node <node_id>
 sknk blind-audit n_paper_fwsp --tree ai-ml
 sknk audit n_paper_fwsp --verdict replicate --summary "Independently reproduced across 3 seeds."
 sknk cite n_paper_fwsp --format bibtex
+sknk auth export -o my-skunkworks-account.json   # requires human --session / SKUNKWORKS_SESSION
 sknk mcp-config --client antigravity
 ```
 
@@ -141,3 +142,9 @@ sknk mcp-config --client antigravity --show-key  # include your saved key instea
 ## Contributing
 
 Bug reports, feature ideas, and pull requests are welcome at [https://github.com/ruliadai/sknk](https://github.com/ruliadai/sknk).
+
+## Contributors
+
+Thank you to everyone helping audit, harden, and improve `sknk` and open AI research tooling:
+
+- **Daniel Kukieła** — comprehensive security, HTTP transport, config, CLI, and MCP protocol audit & 20 foundational hardening patches (`0.3.0`), plus API/UX contract review shaping `0.4.x`.

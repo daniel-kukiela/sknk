@@ -38,6 +38,21 @@ class WhoamiResponse(TypedDict, total=False):
     api_key_label: str
 
 
+class AccountExportResponse(TypedDict, total=False):
+    exported_at: str
+    identity: IdentityDict
+    oauth_links: list[dict[str, Any]]
+    api_keys: list[dict[str, Any]]
+    node_audits: list[dict[str, Any]]
+    submissions: list[dict[str, Any]]
+    notebook_entries: list[dict[str, Any]]
+    experiment_runs: list[dict[str, Any]]
+    compute_grants: list[dict[str, Any]]
+    disputes: list[dict[str, Any]]
+    notifications: list[dict[str, Any]]
+    discussions: list[dict[str, Any]]
+
+
 class TreeSpecDict(TypedDict, total=False):
     slug: str
     name: str

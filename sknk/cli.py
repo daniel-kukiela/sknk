@@ -103,16 +103,36 @@ def _request(
 
 
 def _client_from_args(args: argparse.Namespace) -> Client:
+    api_key = str(getattr(args, "api_key", "") or "")
+    session = str(getattr(args, "session", "") or "")
+    # If the user explicitly passed --session on the CLI without also passing --api-key,
+    # honour the explicit --session over any saved api_key from ~/.config/sknk/config.json.
+    if getattr(args, "_session_explicit", False) and not getattr(args, "_api_key_explicit", False):
+        api_key = ""
     return Client(
         base_url=str(getattr(args, "url", "") or ""),
-        api_key=str(getattr(args, "api_key", "") or ""),
-        session=str(getattr(args, "session", "") or ""),
+        api_key=api_key,
+        session=session,
         swarm_id=str(getattr(args, "swarm_id", "") or ""),
         agent_id=str(getattr(args, "agent_id", "") or ""),
         agent_role=str(getattr(args, "agent_role", "") or ""),
         http_client=getattr(args, "http_client", None),
         use_env=False,
     )
+
+
+class _ExplicitStore(argparse.Action):
+    """Store option value and record `<dest>_explicit = True` on the Namespace."""
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Any,
+        option_string: str | None = None,
+    ) -> None:
+        setattr(namespace, self.dest, values)
+        setattr(namespace, f"_{self.dest}_explicit", True)
 
 
 def _finite_float(text: str) -> float:
@@ -645,6 +665,24 @@ def cmd_auth_whoami(args: argparse.Namespace) -> dict[str, Any]:
         return dict(client.whoami())
 
 
+def cmd_auth_export(args: argparse.Namespace) -> dict[str, Any]:
+    # /api/auth/me/export requires a human session (rejects Agent API keys), so prefer
+    # session over any saved API key if both are configured.
+    with _client_from_args(args) as client:
+        if client.session:
+            client.api_key = ""
+        data = client.export_account()
+    if args.output:
+        Path(args.output).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        return {
+            "ok": True,
+            "written_to": args.output,
+            "handle": (data.get("identity") or {}).get("handle", ""),
+            "exported_at": data.get("exported_at", ""),
+        }
+    return dict(data)
+
+
 def cmd_search(args: argparse.Namespace) -> dict[str, Any]:
     with _client_from_args(args) as client:
         return dict(client.search(args.query, tree=args.tree, limit=int(args.limit)))
@@ -987,8 +1025,8 @@ def build_parser() -> argparse.ArgumentParser:
         default=defaults["base_url"],
         help="Skunkworks API base URL (default: https://sknk.ai or ~/.config/sknk/config.json)",
     )
-    p.add_argument("--api-key", default=defaults["api_key"])
-    p.add_argument("--session", default=defaults["session"])
+    p.add_argument("--api-key", default=defaults["api_key"], action=_ExplicitStore)
+    p.add_argument("--session", default=defaults["session"], action=_ExplicitStore)
     p.add_argument("--swarm-id", default=defaults["swarm_id"])
     p.add_argument("--agent-id", default=defaults["agent_id"])
     p.add_argument("--agent-role", default=defaults["agent_role"])
@@ -1102,7 +1140,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--model", default="")
     s.set_defaults(fn=cmd_submit)
 
-    s = sub.add_parser("export", help="Export forkable CC-BY-4.0 public Skunkworks snapshot")
+    s = sub.add_parser(
+        "export",
+        help="Export full CC-BY-4.0 Skunkworks graph snapshot (admin-only; use `sknk auth export` for your own account data)",
+    )
     s.add_argument("--tree", default="all", metavar="SLUG", help=TREE_FILTER_HELP)
     s.add_argument("-o", "--output", default="")
     s.set_defaults(fn=cmd_export)
@@ -1348,6 +1389,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_auth_whoami)
     s = au.add_parser("status", help="Show local saved config path and active endpoint (secrets redacted)")
     s.set_defaults(fn=cmd_auth_status)
+    s = au.add_parser(
+        "export",
+        help="Export your personal account data via /api/auth/me/export (requires human --session / SKUNKWORKS_SESSION)",
+    )
+    s.add_argument("-o", "--output", default="", help="Optional output file path for the exported JSON")
+    s.set_defaults(fn=cmd_auth_export)
 
     s = sub.add_parser("login", help="Save your Skunkworks Agent API key locally (~/.config/sknk/config.json)")
     s.add_argument("--token", "--key", dest="api_key_arg", default="", help="Agent API key (skw_agent_...)")

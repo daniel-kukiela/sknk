@@ -185,10 +185,27 @@ def test_cli_parsing_redaction_and_eval_status():
     out = sknk_cli.cmd_eval_status(ns_ev)
     assert seen == ["/api/eval-jobs/job_42"] and out["job"]["status"] == "passed"
 
+    # Honest admin-only help text on `sknk export` + `sknk auth export` uses --session over saved api_key
+    help_text = parser.format_help()
+    assert "admin-only" in help_text and "auth export" in help_text
+
+    seen_auth_hdrs: list[dict[str, str]] = []
+
+    def acct_handler(req: httpx.Request) -> httpx.Response:
+        seen_auth_hdrs.append(dict(req.headers))
+        return httpx.Response(200, json={"exported_at": "2026-12-22T00:00:00Z", "identity": {"handle": "alice"}})
+
+    ns_ae = parser.parse_args(["--url", "https://sknk.ai", "--session", "skw_sess_abc", "auth", "export"])
+    ns_ae.http_client = _mock_client(acct_handler)
+    ae_out = sknk_cli.cmd_auth_export(ns_ae)
+    assert ae_out["identity"]["handle"] == "alice"
+    assert seen_auth_hdrs[-1].get("x-skunkworks-session") == "skw_sess_abc"
+    assert "authorization" not in seen_auth_hdrs[-1]
+
 
 def test_mcp_37_tools_annotations_structured_content_and_stdio():
     assert len(sknk_mcp.TOOLS) == 37
-    assert sknk.__version__ == "0.4.0"
+    assert sknk.__version__ == "0.4.1"
     for tool in sknk_mcp.TOOLS:
         assert "annotations" in tool
         assert "readOnlyHint" in tool["annotations"]
@@ -207,7 +224,7 @@ def test_mcp_37_tools_annotations_structured_content_and_stdio():
     )
     assert init is not None
     assert init["result"]["protocolVersion"] == "2025-06-18"
-    assert init["result"]["serverInfo"]["version"] == "0.4.0"
+    assert init["result"]["serverInfo"]["version"] == "0.4.1"
 
     # structuredContent emitted for JSON object tools, omitted for text-only cite tool;
     # X-Agent-Role comes strictly from server config, never tool's `role` argument
