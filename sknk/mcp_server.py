@@ -941,12 +941,89 @@ _HIDDEN_ARGUMENTS: dict[str, frozenset[str]] = {
 }
 
 
+_JSON_TYPE_NAMES = {
+    "string": "a string",
+    "integer": "an integer",
+    "number": "a number",
+    "boolean": "true or false",
+    "array": "an array",
+    "object": "an object",
+}
+
+
+def _describe_json(value: Any) -> str:
+    if isinstance(value, bool):
+        return "a boolean"
+    if isinstance(value, (int, float)):
+        return "a number"
+    if isinstance(value, str):
+        return "a string"
+    if isinstance(value, list):
+        return "an array"
+    if isinstance(value, dict):
+        return "an object"
+    return type(value).__name__
+
+
+def _json_type_matches(value: Any, expected: str) -> bool:
+    if expected == "string":
+        return isinstance(value, str)
+    if expected == "boolean":
+        return isinstance(value, bool)
+    if expected == "integer":
+        if isinstance(value, bool):
+            return False
+        return isinstance(value, int) or (isinstance(value, float) and value.is_integer())
+    if expected == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if expected == "array":
+        return isinstance(value, list)
+    if expected == "object":
+        return isinstance(value, dict)
+    return True
+
+
+def _schema_type_error(value: Any, schema: dict[str, Any], where: str) -> str | None:
+    """Describe how `value` breaks the types declared in `schema`, or None if it doesn't.
+
+    Checks `type`, `oneOf`, array `items` and object `properties` recursively, so a
+    string is never split into characters, an object never reduced to its keys, and
+    "false" never turned into True further down. `null` is not judged here.
+    """
+    if value is None:
+        return None
+    alternatives = schema.get("oneOf")
+    if isinstance(alternatives, list):
+        if any(_schema_type_error(value, alt, where) is None for alt in alternatives):
+            return None
+        options = " or ".join(_JSON_TYPE_NAMES.get(str(a.get("type")), str(a.get("type"))) for a in alternatives)
+        return f"{where} must be {options}, got {_describe_json(value)}"
+    expected = schema.get("type")
+    if isinstance(expected, str) and not _json_type_matches(value, expected):
+        return f"{where} must be {_JSON_TYPE_NAMES.get(expected, expected)}, got {_describe_json(value)}"
+    items = schema.get("items")
+    if expected == "array" and isinstance(items, dict):
+        for i, item in enumerate(value):
+            error = _schema_type_error(item, items, f"{where}[{i}]")
+            if error:
+                return error
+    properties = schema.get("properties")
+    if expected == "object" and isinstance(properties, dict):
+        for key, sub_schema in properties.items():
+            if key in value:
+                error = _schema_type_error(value[key], sub_schema, f"{where}.{key}")
+                if error:
+                    return error
+    return None
+
+
 def _checked_arguments(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     """Check a tools/call against the tool's inputSchema before anything is sent.
 
     Required arguments must be present and non-empty. Arguments the schema does
     not declare are rejected rather than forwarded, preventing undeclared or
-    model-invented fields from reaching the API.
+    model-invented fields from reaching the API. Declared arguments must have the
+    declared JSON type; mismatches are rejected instead of being coerced.
     """
     tool = TOOLS_BY_NAME.get(name)
     if tool is None:
@@ -962,6 +1039,16 @@ def _checked_arguments(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     missing = [k for k in schema.get("required", []) if arguments.get(k) in (None, "")]
     if missing:
         raise ValueError(f"Missing required argument(s) for {name}: {', '.join(missing)}")
+    properties = schema.get("properties", {})
+    type_errors = [
+        error
+        for key, value in arguments.items()
+        if key in properties
+        for error in [_schema_type_error(value, properties[key], key)]
+        if error
+    ]
+    if type_errors:
+        raise ValueError(f"Invalid argument(s) for {name}: {'; '.join(type_errors)}")
     return dict(arguments)
 
 
