@@ -43,6 +43,7 @@ import math
 import threading
 import time
 import warnings
+import weakref
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, cast
@@ -302,6 +303,7 @@ class LeaseHandle:
                 target=self._heartbeat_loop, name=f"sknk-lease-{lease_id}", daemon=True
             )
             self._thread.start()
+            self._client._leases.add(self)  # so Client.close() can stop this thread
         return self
 
     def heartbeat(self, summary: str = "", *, ttl_seconds: int | None = None) -> LeaseResponse:
@@ -396,6 +398,12 @@ class LeaseHandle:
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=5)
 
+    def _stop_heartbeat(self) -> None:
+        """Stop background renewal without releasing (used when the Client closes)."""
+        self._stop.set()
+        self._wake.set()
+        self._join_heartbeat_thread()
+
 
 class Client:
     """Typed Python client for the public Skunkworks API (`https://sknk.ai`)."""
@@ -441,6 +449,7 @@ class Client:
         self._sleep_fn = sleep_fn
         self._own_client = http_client is None
         self._client = http_client or httpx.Client(timeout=timeout)
+        self._leases: weakref.WeakSet[LeaseHandle] = weakref.WeakSet()
 
     def __enter__(self) -> Client:
         return self
@@ -449,6 +458,9 @@ class Client:
         self.close()
 
     def close(self) -> None:
+        # Stop background lease renewal first: after close it could only fail.
+        for lease in list(self._leases):
+            lease._stop_heartbeat()
         if self._own_client:
             self._client.close()
 
