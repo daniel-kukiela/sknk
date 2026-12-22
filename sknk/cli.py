@@ -710,6 +710,21 @@ def cmd_eval_status(args: argparse.Namespace) -> dict[str, Any]:
         )
 
 
+def _login_value(args: argparse.Namespace, login_dest: str, global_dest: str) -> str | None:
+    """A setting for `login` to save: only one given on this command line.
+
+    `login --agent-role X` or the global `--agent-role X` is saved; an empty value
+    clears the saved one. A value merely inherited from the environment or the
+    existing config returns None, so `save_config` leaves the saved value alone.
+    """
+    value = getattr(args, login_dest, None)
+    if value is not None:
+        return str(value)
+    if getattr(args, f"_{global_dest}_explicit", False):
+        return str(getattr(args, global_dest, "") or "")
+    return None
+
+
 def cmd_login(args: argparse.Namespace) -> dict[str, Any]:
     api_key = (args.api_key_arg or args.api_key or "").strip()
     if not api_key:
@@ -726,8 +741,8 @@ def cmd_login(args: argparse.Namespace) -> dict[str, Any]:
             verified = dict(client.whoami())
         if isinstance(verified, dict) and verified.get("authenticated") is False:
             raise RuntimeError("Authentication failed: API key was rejected or revoked.")
-    eff_agent_id = getattr(args, "login_agent_id", None) or getattr(args, "agent_id", "") or None
-    eff_agent_role = getattr(args, "login_agent_role", None) or getattr(args, "agent_role", "") or None
+    eff_agent_id = _login_value(args, "login_agent_id", "agent_id")
+    eff_agent_role = _login_value(args, "login_agent_role", "agent_role")
     saved_path = save_config(
         base_url=target_url,
         api_key=api_key,
@@ -1045,8 +1060,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Human session token (browser skw_session cookie value; required for `sknk auth export`)",
     )
     p.add_argument("--swarm-id", default=defaults["swarm_id"])
-    p.add_argument("--agent-id", default=defaults["agent_id"])
-    p.add_argument("--agent-role", default=defaults["agent_role"])
+    p.add_argument("--agent-id", default=defaults["agent_id"], action=_ExplicitStore)
+    p.add_argument("--agent-role", default=defaults["agent_role"], action=_ExplicitStore)
 
     sub = p.add_subparsers(dest="cmd", required=True)
 
