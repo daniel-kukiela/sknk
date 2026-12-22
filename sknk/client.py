@@ -248,6 +248,7 @@ class LeaseHandle:
         self.summary = summary
         self.ttl_seconds = ttl_seconds
         self.heartbeat_interval: float | None = resolved_interval
+        self._auto_interval = heartbeat_interval == "auto"
         self.heartbeat_error: Exception | None = None
         self.lease_id: str = ""
         self.data: dict[str, Any] = {}
@@ -255,6 +256,7 @@ class LeaseHandle:
         self._released = False
         self._lock = threading.Lock()  # serialises heartbeats with release
         self._stop = threading.Event()
+        self._wake = threading.Event()  # interrupts the background wait (manual heartbeat or stop)
         self._thread: threading.Thread | None = None
 
     def __enter__(self) -> LeaseHandle:
@@ -288,20 +290,34 @@ class LeaseHandle:
         return self
 
     def heartbeat(self, summary: str = "", *, ttl_seconds: int | None = None) -> LeaseResponse:
+        """Renew the lease now, optionally with a new progress summary and/or TTL.
+
+        Once the server accepts them, the new summary and TTL are kept, so the
+        background thread keeps sending them instead of the values from the claim.
+        """
         if not self.lease_id:
             raise RuntimeError("Lease has not been claimed yet")
         if self._released:
             raise RuntimeError(f"Lease {self.lease_id} has already been released")
         with self._lock:
-            return self._client.heartbeat_lease(
+            res = self._client.heartbeat_lease(
                 self.lease_id,
                 ttl_seconds=ttl_seconds or self.ttl_seconds,
                 summary=summary or self.summary,
             )
+            if summary:
+                self.summary = summary
+            if ttl_seconds:
+                self.ttl_seconds = ttl_seconds
+                if self._auto_interval:
+                    self.heartbeat_interval = _resolve_heartbeat_interval("auto", ttl_seconds)
+            self._wake.set()  # the lease was just renewed: restart the background timer
+        return res
 
     def release(self, *, status: str = "completed", outcome: str = "") -> LeaseResponse:
         """Release the lease. Safe to call again if a previous attempt failed."""
         self._stop.set()
+        self._wake.set()
         if not self.lease_id or self._released:
             self._join_heartbeat_thread()
             return {}
@@ -319,6 +335,7 @@ class LeaseHandle:
 
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
         self._stop.set()
+        self._wake.set()
         if not self.lease_id or self._released:
             self._join_heartbeat_thread()
             return
@@ -340,8 +357,14 @@ class LeaseHandle:
             )
 
     def _heartbeat_loop(self) -> None:
-        assert self.heartbeat_interval
-        while not self._stop.wait(self.heartbeat_interval):
+        while True:
+            assert self.heartbeat_interval
+            woken = self._wake.wait(self.heartbeat_interval)
+            if self._stop.is_set():
+                return
+            if woken:  # a manual heartbeat renewed the lease: wait a full interval again
+                self._wake.clear()
+                continue
             with self._lock:
                 if self._stop.is_set():
                     return
