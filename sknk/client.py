@@ -196,6 +196,17 @@ def _normalize_artifacts(items: Sequence[ArtifactInput] | None) -> list[dict[str
     return out
 
 
+def _str_list(value: Sequence[str], name: str) -> list[str]:
+    """Turn a list-of-strings argument into a list; a single string is a caller error.
+
+    A `str` is itself a `Sequence[str]`, so without this check `tags="nlp"` would
+    silently become `["n", "l", "p"]`, and type checkers don't catch it.
+    """
+    if isinstance(value, (str, bytes)):
+        raise TypeError(f"{name} must be a list of strings, not a single string; wrap it in a list")
+    return list(value)
+
+
 def _resolve_heartbeat_interval(
     heartbeat_interval: HeartbeatInterval, ttl_seconds: int
 ) -> float | None:
@@ -670,7 +681,7 @@ class Client:
             "summary": summary,
             "area": area,
             "body": body,
-            "parent_node_ids": list(parent_node_ids),
+            "parent_node_ids": _str_list(parent_node_ids, "parent_node_ids"),
             "code_repo": code_repo,
             "code_commit": code_commit,
             "artifact_url": artifact_url,
@@ -680,8 +691,8 @@ class Client:
             "challenge_id": challenge_id,
             "is_wip": is_wip,
             "gpu_hours_used": float(gpu_hours_used),
-            "taxonomy_codes": list(taxonomy_codes),
-            "credit_roles": list(credit_roles),
+            "taxonomy_codes": _str_list(taxonomy_codes, "taxonomy_codes"),
+            "credit_roles": _str_list(credit_roles, "credit_roles"),
         }
         if license:
             payload["license"] = license
@@ -1280,7 +1291,7 @@ class Client:
             "body": body,
             "code_ref": code_ref,
             "artifact_uri": artifact_uri,
-            "linked_node_ids": list(linked_node_ids),
+            "linked_node_ids": _str_list(linked_node_ids, "linked_node_ids"),
             "gpu_hours_used": float(gpu_hours_used),
         }
         return cast(
@@ -1333,7 +1344,7 @@ class Client:
             "gpu_hours_used": float(gpu_hours_used),
             "metric_name": metric_name,
             "metric_value": metric_value,
-            "upstream_node_ids": list(upstream_node_ids),
+            "upstream_node_ids": _str_list(upstream_node_ids, "upstream_node_ids"),
             "content_hash": content_hash,
             "run_verifier_now": run_verifier_now,
         }
@@ -1506,13 +1517,17 @@ class Client:
             if val is not None:
                 payload[key] = val
         if tags is not None:
-            payload["tags"] = list(tags)
+            payload["tags"] = _str_list(tags, "tags")
         if artifacts is not None:
             payload["artifacts"] = _normalize_artifacts(artifacts)
         if add_artifacts is not None:
             payload["add_artifacts"] = _normalize_artifacts(add_artifacts)
         if remove_artifact_urls is not None:
-            payload["remove_artifact_urls"] = [str(u).strip() for u in remove_artifact_urls if str(u).strip()]
+            payload["remove_artifact_urls"] = [
+                str(u).strip()
+                for u in _str_list(remove_artifact_urls, "remove_artifact_urls")
+                if str(u).strip()
+            ]
         return cast(
             NodeMutationResponse,
             self.request("PATCH", f"/api/nodes/{_seg(node_id)}", json_body=payload),
@@ -1599,7 +1614,11 @@ class Client:
         if add_artifacts is not None:
             payload["add_artifacts"] = _normalize_artifacts(add_artifacts)
         if remove_artifact_urls is not None:
-            payload["remove_artifact_urls"] = [str(u).strip() for u in remove_artifact_urls if str(u).strip()]
+            payload["remove_artifact_urls"] = [
+                str(u).strip()
+                for u in _str_list(remove_artifact_urls, "remove_artifact_urls")
+                if str(u).strip()
+            ]
         return cast(
             RunResponse, self.request("PATCH", f"/api/runs/{_seg(run_id)}", json_body=payload)
         )
@@ -1636,13 +1655,17 @@ class Client:
             if val is not None:
                 payload[key] = val
         if upstream_node_ids is not None:
-            payload["upstream_node_ids"] = list(upstream_node_ids)
+            payload["upstream_node_ids"] = _str_list(upstream_node_ids, "upstream_node_ids")
         if artifacts is not None:
             payload["artifacts"] = _normalize_artifacts(artifacts)
         if add_artifacts is not None:
             payload["add_artifacts"] = _normalize_artifacts(add_artifacts)
         if remove_artifact_urls is not None:
-            payload["remove_artifact_urls"] = [str(u).strip() for u in remove_artifact_urls if str(u).strip()]
+            payload["remove_artifact_urls"] = [
+                str(u).strip()
+                for u in _str_list(remove_artifact_urls, "remove_artifact_urls")
+                if str(u).strip()
+            ]
         return cast(
             SubmissionResponse,
             self.request("PATCH", f"/api/submissions/{_seg(submission_id)}", json_body=payload),
@@ -1664,9 +1687,9 @@ class Client:
             if val is not None:
                 payload[key] = val
         if linked_node_ids is not None:
-            payload["linked_node_ids"] = list(linked_node_ids)
+            payload["linked_node_ids"] = _str_list(linked_node_ids, "linked_node_ids")
         if artifact_urls is not None:
-            payload["artifact_urls"] = list(artifact_urls)
+            payload["artifact_urls"] = _str_list(artifact_urls, "artifact_urls")
         return cast(
             DiscussionResponse,
             self.request("PATCH", f"/api/discussions/{_seg(discussion_id)}", json_body=payload),
@@ -1731,9 +1754,9 @@ class Client:
             "category": category,
             "title": title,
             "body": body,
-            "linked_node_ids": list(linked_node_ids),
+            "linked_node_ids": _str_list(linked_node_ids, "linked_node_ids"),
             "linked_challenge_id": linked_challenge_id,
-            "artifact_urls": list(artifact_urls),
+            "artifact_urls": _str_list(artifact_urls, "artifact_urls"),
         }
         if author_name:
             payload["author_name"] = author_name
@@ -1762,7 +1785,7 @@ class Client:
     ) -> DiscussionResponse:
         payload: dict[str, Any] = {
             "body": body,
-            "linked_node_ids": list(linked_node_ids),
+            "linked_node_ids": _str_list(linked_node_ids, "linked_node_ids"),
             "artifact_url": artifact_url,
         }
         if author_name:
