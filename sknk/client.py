@@ -461,8 +461,25 @@ class Client:
         return cast(WhoamiResponse, self.request("GET", "/api/auth/me"))
 
     def export_account(self) -> AccountExportResponse:
-        """Export personal account data via `/api/auth/me/export` (requires human session)."""
-        return cast(AccountExportResponse, self.request("GET", "/api/auth/me/export"))
+        """Export personal account data via `/api/auth/me/export` (requires human session).
+
+        The server rejects agent API keys here, so when a session is configured it is
+        sent on its own, even if an API key is configured (or saved by `sknk login`) too.
+        """
+        if not self.session:
+            return cast(AccountExportResponse, self.request("GET", "/api/auth/me/export"))
+        headers = self._headers()
+        headers.pop("Authorization", None)
+        headers["X-Skunkworks-Session"] = self.session
+        resp = send(
+            self._client,
+            "GET",
+            f"{self.base_url}/api/auth/me/export",
+            headers=headers,
+            max_retries=self.max_retries,
+            sleep_fn=self._sleep_fn,
+        )
+        return cast(AccountExportResponse, decode(resp))
 
     def list_trees(self) -> TreesResponse:
         return cast(TreesResponse, self.request("GET", "/api/trees"))
