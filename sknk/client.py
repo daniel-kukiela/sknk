@@ -1435,6 +1435,8 @@ class Client:
         wandb_url: str | None = None,
         license: str | None = None,
         artifacts: Sequence[ArtifactInput] | None = None,
+        add_artifacts: Sequence[ArtifactInput] | None = None,
+        remove_artifact_urls: Sequence[str] | None = None,
         edit_reason: str = "",
     ) -> NodeMutationResponse:
         payload: dict[str, Any] = {"edit_reason": edit_reason}
@@ -1462,6 +1464,10 @@ class Client:
             payload["tags"] = list(tags)
         if artifacts is not None:
             payload["artifacts"] = _normalize_artifacts(artifacts)
+        if add_artifacts is not None:
+            payload["add_artifacts"] = _normalize_artifacts(add_artifacts)
+        if remove_artifact_urls is not None:
+            payload["remove_artifact_urls"] = [str(u).strip() for u in remove_artifact_urls if str(u).strip()]
         return cast(
             NodeMutationResponse,
             self.request("PATCH", f"/api/nodes/{_seg(node_id)}", json_body=payload),
@@ -1522,6 +1528,8 @@ class Client:
         config: dict[str, Any] | None = None,
         metrics: dict[str, Any] | None = None,
         artifacts: Sequence[ArtifactInput] | None = None,
+        add_artifacts: Sequence[ArtifactInput] | None = None,
+        remove_artifact_urls: Sequence[str] | None = None,
         edit_reason: str = "",
     ) -> RunResponse:
         payload: dict[str, Any] = {"edit_reason": edit_reason}
@@ -1543,6 +1551,10 @@ class Client:
                 payload[key] = val
         if artifacts is not None:
             payload["artifacts"] = _normalize_artifacts(artifacts)
+        if add_artifacts is not None:
+            payload["add_artifacts"] = _normalize_artifacts(add_artifacts)
+        if remove_artifact_urls is not None:
+            payload["remove_artifact_urls"] = [str(u).strip() for u in remove_artifact_urls if str(u).strip()]
         return cast(
             RunResponse, self.request("PATCH", f"/api/runs/{_seg(run_id)}", json_body=payload)
         )
@@ -1560,6 +1572,8 @@ class Client:
         metric_value: float | None = None,
         upstream_node_ids: Sequence[str] | None = None,
         artifacts: Sequence[ArtifactInput] | None = None,
+        add_artifacts: Sequence[ArtifactInput] | None = None,
+        remove_artifact_urls: Sequence[str] | None = None,
         notes: str | None = None,
         edit_reason: str = "",
     ) -> SubmissionResponse:
@@ -1580,6 +1594,10 @@ class Client:
             payload["upstream_node_ids"] = list(upstream_node_ids)
         if artifacts is not None:
             payload["artifacts"] = _normalize_artifacts(artifacts)
+        if add_artifacts is not None:
+            payload["add_artifacts"] = _normalize_artifacts(add_artifacts)
+        if remove_artifact_urls is not None:
+            payload["remove_artifact_urls"] = [str(u).strip() for u in remove_artifact_urls if str(u).strip()]
         return cast(
             SubmissionResponse,
             self.request("PATCH", f"/api/submissions/{_seg(submission_id)}", json_body=payload),

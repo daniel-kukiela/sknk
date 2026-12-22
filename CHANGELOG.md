@@ -2,6 +2,13 @@
 
 All notable changes to `sknk` (the official Skunkworks Python SDK, CLI, and MCP server) are documented here.
 
+## [0.4.2] - 2026-12-22
+
+### Fixed
+- **Non-destructive artifact editing**: `sknk edit discovery|run|submission --artifact ...` (and `--artifacts-json`) now sends `add_artifacts` by default so existing artifacts retain their pinned `commit_sha`, `license`, `role`, `kind`, and metadata. Added `--replace-artifacts` for explicit full replacement and `--remove-artifact URL` to remove individual artifacts safely.
+- **`Client.edit_discovery`, `edit_run`, `edit_submission`, and `skunkworks_edit_discovery` MCP tool**: added `add_artifacts` and `remove_artifact_urls` parameters matching the server `PATCH` API.
+- **Documentation & protocol alignment**: standardized MCP HTTP configs on `"serverUrl"`, updated `/submit.txt` to match the canonical `artifacts`/`metrics`/`experiment_runs`/`notes` schema, and aligned bundle examples with Weight-Space Programming papers.
+
 ## [0.4.1] - 2026-12-22
 
 ### Added

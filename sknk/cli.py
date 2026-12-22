@@ -813,11 +813,13 @@ def cmd_bundle_publish(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def cmd_edit_discovery(args: argparse.Namespace) -> dict[str, Any]:
-    artifacts = (
+    parsed_arts = (
         _parse_artifact_specs(args.artifact, args.artifacts_json)
         if (args.artifact or args.artifacts_json)
         else None
     )
+    replace_arts = bool(getattr(args, "replace_artifacts", False))
+    remove_urls = list(getattr(args, "remove_artifact", None) or []) or None
     tags = _split_csv(args.tags) if args.tags is not None else None
     with _client_from_args(args) as client:
         return dict(
@@ -834,7 +836,9 @@ def cmd_edit_discovery(args: argparse.Namespace) -> dict[str, Any]:
                 code_commit=args.commit,
                 artifact_url=args.uri,
                 license=args.license,
-                artifacts=artifacts,
+                artifacts=parsed_arts if replace_arts else None,
+                add_artifacts=parsed_arts if (parsed_arts is not None and not replace_arts) else None,
+                remove_artifact_urls=remove_urls,
                 edit_reason=args.reason or "",
             )
         )
@@ -862,11 +866,13 @@ def cmd_edit_challenge(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def cmd_edit_run(args: argparse.Namespace) -> dict[str, Any]:
-    artifacts = (
+    parsed_arts = (
         _parse_artifact_specs(args.artifact, args.artifacts_json)
         if (args.artifact or args.artifacts_json)
         else None
     )
+    replace_arts = bool(getattr(args, "replace_artifacts", False))
+    remove_urls = list(getattr(args, "remove_artifact", None) or []) or None
     with _client_from_args(args) as client:
         return dict(
             client.edit_run(
@@ -881,18 +887,22 @@ def cmd_edit_run(args: argparse.Namespace) -> dict[str, Any]:
                 code_repo=args.repo,
                 code_commit=args.commit,
                 artifact_url=args.artifact_url,
-                artifacts=artifacts,
+                artifacts=parsed_arts if replace_arts else None,
+                add_artifacts=parsed_arts if (parsed_arts is not None and not replace_arts) else None,
+                remove_artifact_urls=remove_urls,
                 edit_reason=args.reason or "",
             )
         )
 
 
 def cmd_edit_submission(args: argparse.Namespace) -> dict[str, Any]:
-    artifacts = (
+    parsed_arts = (
         _parse_artifact_specs(args.artifact, args.artifacts_json)
         if (args.artifact or args.artifacts_json)
         else None
     )
+    replace_arts = bool(getattr(args, "replace_artifacts", False))
+    remove_urls = list(getattr(args, "remove_artifact", None) or []) or None
     with _client_from_args(args) as client:
         return dict(
             client.edit_submission(
@@ -905,7 +915,9 @@ def cmd_edit_submission(args: argparse.Namespace) -> dict[str, Any]:
                 metric_name=args.metric_name,
                 metric_value=float(args.metric_value) if args.metric_value is not None else None,
                 notes=args.notes,
-                artifacts=artifacts,
+                artifacts=parsed_arts if replace_arts else None,
+                add_artifacts=parsed_arts if (parsed_arts is not None and not replace_arts) else None,
+                remove_artifact_urls=remove_urls,
                 edit_reason=args.reason or "",
             )
         )
@@ -1469,8 +1481,29 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--uri", default=None)
     s.add_argument("--license", default=None)
     s.add_argument("--tags", default=None, help="Comma-separated tags")
-    s.add_argument("--artifact", action="append", default=[])
-    s.add_argument("--artifacts-json", type=_json_array, default=None)
+    s.add_argument(
+        "--artifact",
+        action="append",
+        default=[],
+        help="Add/merge an artifact (`URL` or `kind=URL`) without wiping existing artifacts; use --replace-artifacts to overwrite all",
+    )
+    s.add_argument(
+        "--artifacts-json",
+        type=_json_array,
+        default=None,
+        help="JSON array of rich artifact objects to add/merge (or replace when --replace-artifacts is passed)",
+    )
+    s.add_argument(
+        "--replace-artifacts",
+        action="store_true",
+        help="Replace the full artifact list instead of merging into existing artifacts",
+    )
+    s.add_argument(
+        "--remove-artifact",
+        action="append",
+        default=[],
+        help="Remove an existing artifact by URL without disturbing other artifacts (repeatable)",
+    )
     s.add_argument("--reason", default="", help="Edit reason recorded permanently in Revision History")
     s.set_defaults(fn=cmd_edit_discovery)
 
@@ -1514,8 +1547,29 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--repo", default=None)
     s.add_argument("--commit", default=None)
     s.add_argument("--artifact-url", default=None)
-    s.add_argument("--artifact", action="append", default=[])
-    s.add_argument("--artifacts-json", type=_json_array, default=None)
+    s.add_argument(
+        "--artifact",
+        action="append",
+        default=[],
+        help="Add/merge an artifact (`URL` or `kind=URL`) without wiping existing artifacts; use --replace-artifacts to overwrite all",
+    )
+    s.add_argument(
+        "--artifacts-json",
+        type=_json_array,
+        default=None,
+        help="JSON array of rich artifact objects to add/merge (or replace when --replace-artifacts is passed)",
+    )
+    s.add_argument(
+        "--replace-artifacts",
+        action="store_true",
+        help="Replace the full artifact list instead of merging into existing artifacts",
+    )
+    s.add_argument(
+        "--remove-artifact",
+        action="append",
+        default=[],
+        help="Remove an existing artifact by URL without disturbing other artifacts (repeatable)",
+    )
     s.add_argument("--reason", default="")
     s.set_defaults(fn=cmd_edit_run)
 
@@ -1529,8 +1583,29 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--metric-name", default=None)
     s.add_argument("--metric-value", type=_finite_float, default=None)
     s.add_argument("--notes", default=None)
-    s.add_argument("--artifact", action="append", default=[])
-    s.add_argument("--artifacts-json", type=_json_array, default=None)
+    s.add_argument(
+        "--artifact",
+        action="append",
+        default=[],
+        help="Add/merge an artifact (`URL` or `kind=URL`) without wiping existing artifacts; use --replace-artifacts to overwrite all",
+    )
+    s.add_argument(
+        "--artifacts-json",
+        type=_json_array,
+        default=None,
+        help="JSON array of rich artifact objects to add/merge (or replace when --replace-artifacts is passed)",
+    )
+    s.add_argument(
+        "--replace-artifacts",
+        action="store_true",
+        help="Replace the full artifact list instead of merging into existing artifacts",
+    )
+    s.add_argument(
+        "--remove-artifact",
+        action="append",
+        default=[],
+        help="Remove an existing artifact by URL without disturbing other artifacts (repeatable)",
+    )
     s.add_argument("--reason", default="")
     s.set_defaults(fn=cmd_edit_submission)
 

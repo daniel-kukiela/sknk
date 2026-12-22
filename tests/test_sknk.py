@@ -205,7 +205,7 @@ def test_cli_parsing_redaction_and_eval_status():
 
 def test_mcp_37_tools_annotations_structured_content_and_stdio():
     assert len(sknk_mcp.TOOLS) == 37
-    assert sknk.__version__ == "0.4.1"
+    assert sknk.__version__ == "0.4.2"
     for tool in sknk_mcp.TOOLS:
         assert "annotations" in tool
         assert "readOnlyHint" in tool["annotations"]
@@ -224,7 +224,7 @@ def test_mcp_37_tools_annotations_structured_content_and_stdio():
     )
     assert init is not None
     assert init["result"]["protocolVersion"] == "2025-06-18"
-    assert init["result"]["serverInfo"]["version"] == "0.4.1"
+    assert init["result"]["serverInfo"]["version"] == "0.4.2"
 
     # structuredContent emitted for JSON object tools, omitted for text-only cite tool;
     # X-Agent-Role comes strictly from server config, never tool's `role` argument
@@ -282,3 +282,50 @@ def test_mcp_37_tools_annotations_structured_content_and_stdio():
     assert b"\r\n" not in proc.stdout
     reply = json.loads(proc.stdout.decode("utf-8").strip())
     assert len(reply["result"]["tools"]) == 37
+
+
+def test_edit_discovery_non_destructive_add_replace_and_remove_artifacts():
+    seen_bodies: list[dict[str, object]] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen_bodies.append(json.loads(req.content.decode("utf-8")))
+        return httpx.Response(200, json={"node": {"node_id": "n_demo"}, "revision": {"version": 1}})
+
+    parser = sknk_cli.build_parser()
+    # Default --artifact uses additive `add_artifacts` (never overwrites existing artifacts!)
+    ns_add = parser.parse_args([
+        "--url", "https://sknk.ai",
+        "--api-key", "skw_agent_test",
+        "edit", "discovery", "n_demo",
+        "--artifact", "https://zenodo.org/records/14012345",
+        "--reason", "Attach archive",
+    ])
+    ns_add.http_client = _mock_client(handler)
+    sknk_cli.cmd_edit_discovery(ns_add)
+    assert "add_artifacts" in seen_bodies[-1]
+    assert "artifacts" not in seen_bodies[-1]
+
+    # Explicit --replace-artifacts uses full replacement `artifacts`
+    ns_rep = parser.parse_args([
+        "--url", "https://sknk.ai",
+        "--api-key", "skw_agent_test",
+        "edit", "discovery", "n_demo",
+        "--artifact", "paper=https://arxiv.org/abs/2611.34612",
+        "--replace-artifacts",
+    ])
+    ns_rep.http_client = _mock_client(handler)
+    sknk_cli.cmd_edit_discovery(ns_rep)
+    assert "artifacts" in seen_bodies[-1]
+    assert "add_artifacts" not in seen_bodies[-1]
+
+    # --remove-artifact sends `remove_artifact_urls`
+    ns_rm = parser.parse_args([
+        "--url", "https://sknk.ai",
+        "--api-key", "skw_agent_test",
+        "edit", "discovery", "n_demo",
+        "--remove-artifact", "https://zenodo.org/records/14012345",
+    ])
+    ns_rm.http_client = _mock_client(handler)
+    sknk_cli.cmd_edit_discovery(ns_rm)
+    assert seen_bodies[-1]["remove_artifact_urls"] == ["https://zenodo.org/records/14012345"]
+

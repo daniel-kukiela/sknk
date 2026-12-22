@@ -678,7 +678,21 @@ TOOLS: list[dict[str, Any]] = [
                 "open_weights_url": {"type": "string"},
                 "wandb_url": {"type": "string"},
                 "license": {"type": "string"},
-                "artifacts": {"type": "array", "items": ARTIFACT_ITEM_SCHEMA},
+                "artifacts": {
+                    "type": "array",
+                    "items": ARTIFACT_ITEM_SCHEMA,
+                    "description": "Full replacement for the artifact package (overwrites existing list). Prefer add_artifacts to append/merge safely.",
+                },
+                "add_artifacts": {
+                    "type": "array",
+                    "items": ARTIFACT_ITEM_SCHEMA,
+                    "description": "Non-destructive append/upsert of artifacts preserving all existing artifacts and their metadata.",
+                },
+                "remove_artifact_urls": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Remove specific artifacts by URL without touching remaining artifacts.",
+                },
                 "edit_reason": {"type": "string", "default": ""},
             },
             "required": ["node_id"],
@@ -1281,6 +1295,8 @@ def call_skunkworks_tool(
                 wandb_url=arguments.get("wandb_url"),
                 license=arguments.get("license"),
                 artifacts=arguments.get("artifacts"),
+                add_artifacts=arguments.get("add_artifacts"),
+                remove_artifact_urls=arguments.get("remove_artifact_urls"),
                 edit_reason=str(arguments.get("edit_reason") or ""),
             )
         if name == "skunkworks_edit_challenge":
