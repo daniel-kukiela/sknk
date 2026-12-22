@@ -1010,6 +1010,10 @@ def call_skunkworks_tool(
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> Any:
     arguments = _checked_arguments(name, arguments)
+    # An optional argument sent as null means "not given": drop it so handlers use
+    # their defaults instead of sending the text "None" or failing on int(None).
+    # (A required argument sent as null was already rejected as missing.)
+    arguments = {k: v for k, v in arguments.items() if v is not None}
     eff_agent_id = str(arguments.get("agent_id") or agent_id or "").strip()
     # The `role` tool argument is the role of one action (lease role
     # "experimenter", submission role "solver"), not the agent's identity, so
