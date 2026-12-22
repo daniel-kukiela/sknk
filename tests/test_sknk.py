@@ -187,7 +187,7 @@ def test_cli_parsing_redaction_and_eval_status():
 
     # Honest admin-only help text on `sknk export` + `sknk auth export` uses --session over saved api_key
     help_text = parser.format_help()
-    assert "admin-only" in help_text and "auth export" in help_text
+    assert "admin-only" in help_text and "auth export" in help_text and "skw_session" in help_text
 
     seen_auth_hdrs: list[dict[str, str]] = []
 
@@ -205,10 +205,14 @@ def test_cli_parsing_redaction_and_eval_status():
 
 def test_mcp_37_tools_annotations_structured_content_and_stdio():
     assert len(sknk_mcp.TOOLS) == 37
-    assert sknk.__version__ == "0.4.2"
+    assert sknk.__version__ == "0.4.3"
     for tool in sknk_mcp.TOOLS:
         assert "annotations" in tool
         assert "readOnlyHint" in tool["annotations"]
+    by_name = {t["name"]: t["inputSchema"]["properties"] for t in sknk_mcp.TOOLS}
+    for tname in ("skunkworks_edit_discovery", "skunkworks_edit_run", "skunkworks_edit_submission"):
+        assert "add_artifacts" in by_name[tname]
+        assert "remove_artifact_urls" in by_name[tname]
 
     # Positional params -> -32602 Invalid params
     bad_params = sknk_mcp.handle_rpc_message(
@@ -224,7 +228,7 @@ def test_mcp_37_tools_annotations_structured_content_and_stdio():
     )
     assert init is not None
     assert init["result"]["protocolVersion"] == "2025-06-18"
-    assert init["result"]["serverInfo"]["version"] == "0.4.2"
+    assert init["result"]["serverInfo"]["version"] == "0.4.3"
 
     # structuredContent emitted for JSON object tools, omitted for text-only cite tool;
     # X-Agent-Role comes strictly from server config, never tool's `role` argument

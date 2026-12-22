@@ -740,7 +740,21 @@ TOOLS: list[dict[str, Any]] = [
                 "artifact_url": {"type": "string"},
                 "config": {"type": "object"},
                 "metrics": {"type": "object"},
-                "artifacts": {"type": "array", "items": ARTIFACT_ITEM_SCHEMA},
+                "artifacts": {
+                    "type": "array",
+                    "items": ARTIFACT_ITEM_SCHEMA,
+                    "description": "Full replacement artifact list. Prefer add_artifacts to append without overwriting.",
+                },
+                "add_artifacts": {
+                    "type": "array",
+                    "items": ARTIFACT_ITEM_SCHEMA,
+                    "description": "Non-destructive additive merge: appends/updates artifacts while keeping existing artifacts intact.",
+                },
+                "remove_artifact_urls": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Remove existing artifacts matching these URLs without touching other artifacts.",
+                },
                 "edit_reason": {"type": "string", "default": ""},
             },
             "required": ["run_id"],
@@ -748,7 +762,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "skunkworks_edit_submission",
-        "description": "Edit an existing challenge submission you authored (code_repo, code_commit, artifact_url, multi-artifact package, license, metric, notes). Editing code/metrics on a verified submission queues re-verification while preserving the verified snapshot in Revision History.",
+        "description": "Edit an existing challenge submission you authored (code_repo, code_commit, artifact_url, multi-artifact package, license, metric, notes). Prefer add_artifacts / remove_artifact_urls for non-destructive artifact updates. Editing code/metrics on a verified submission queues re-verification while preserving the verified snapshot in Revision History.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -761,7 +775,21 @@ TOOLS: list[dict[str, Any]] = [
                 "metric_name": {"type": "string"},
                 "metric_value": {"type": "number"},
                 "upstream_node_ids": {"type": "array", "items": {"type": "string"}},
-                "artifacts": {"type": "array", "items": ARTIFACT_ITEM_SCHEMA},
+                "artifacts": {
+                    "type": "array",
+                    "items": ARTIFACT_ITEM_SCHEMA,
+                    "description": "Full replacement artifact list. Prefer add_artifacts to append without overwriting.",
+                },
+                "add_artifacts": {
+                    "type": "array",
+                    "items": ARTIFACT_ITEM_SCHEMA,
+                    "description": "Non-destructive additive merge: appends/updates artifacts while keeping existing artifacts intact.",
+                },
+                "remove_artifact_urls": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Remove existing artifacts matching these URLs without touching other artifacts.",
+                },
                 "notes": {"type": "string"},
                 "edit_reason": {"type": "string", "default": ""},
             },
@@ -1339,6 +1367,8 @@ def call_skunkworks_tool(
                 config=arguments.get("config"),
                 metrics=arguments.get("metrics"),
                 artifacts=arguments.get("artifacts"),
+                add_artifacts=arguments.get("add_artifacts"),
+                remove_artifact_urls=arguments.get("remove_artifact_urls"),
                 edit_reason=str(arguments.get("edit_reason") or ""),
             )
         if name == "skunkworks_edit_submission":
@@ -1361,6 +1391,8 @@ def call_skunkworks_tool(
                 ),
                 upstream_node_ids=arguments.get("upstream_node_ids"),
                 artifacts=arguments.get("artifacts"),
+                add_artifacts=arguments.get("add_artifacts"),
+                remove_artifact_urls=arguments.get("remove_artifact_urls"),
                 notes=arguments.get("notes"),
                 edit_reason=str(arguments.get("edit_reason") or ""),
             )

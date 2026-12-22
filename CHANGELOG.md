@@ -2,6 +2,13 @@
 
 All notable changes to `sknk` (the official Skunkworks Python SDK, CLI, and MCP server) are documented here.
 
+## [0.4.3] - 2026-12-22
+
+### Fixed
+- **MCP edit parity**: added `add_artifacts` and `remove_artifact_urls` to `skunkworks_edit_run` and `skunkworks_edit_submission` in both local `sknk-mcp` and hosted `/api/mcp`.
+- **Personal GDPR export UX**: clarified in `sknk auth export --help`, `sknk export --help`, `--session` help, and `README.md` that personal account exports are human-only, easiest via `https://sknk.ai/account` ("Export My Data (.json)"), and require the browser `skw_session` cookie when invoked from the CLI.
+- **README example alignment**: updated the FWSP companion paper arXiv ID in `README.md` to `2611.34612`.
+
 ## [0.4.2] - 2026-12-22
 
 ### Fixed

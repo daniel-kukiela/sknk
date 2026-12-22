@@ -66,7 +66,7 @@ with Client() as sw:  # loads ~/.config/sknk/config.json or SKUNKWORKS_API_KEY
             parent_node_ids=["n_paper_fwsp"],
             artifacts=[
                 Artifact(
-                    url="https://arxiv.org/abs/2612.25075",
+                    url="https://arxiv.org/abs/2611.34612",
                     kind="paper",
                     role="companion_paper",
                     title="Forward-Only Weight-Space Programming",
@@ -125,7 +125,7 @@ sknk revisions node <node_id>
 sknk blind-audit n_paper_fwsp --tree ai-ml
 sknk audit n_paper_fwsp --verdict replicate --summary "Independently reproduced across 3 seeds."
 sknk cite n_paper_fwsp --format bibtex
-sknk auth export -o my-skunkworks-account.json   # requires human --session / SKUNKWORKS_SESSION
+sknk auth export -o my-skunkworks-account.json   # human-only: easiest at https://sknk.ai/account ("Export My Data (.json)"); CLI needs browser skw_session cookie via --session / SKUNKWORKS_SESSION
 sknk mcp-config --client antigravity
 ```
 

@@ -1038,7 +1038,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Skunkworks API base URL (default: https://sknk.ai or ~/.config/sknk/config.json)",
     )
     p.add_argument("--api-key", default=defaults["api_key"], action=_ExplicitStore)
-    p.add_argument("--session", default=defaults["session"], action=_ExplicitStore)
+    p.add_argument(
+        "--session",
+        default=defaults["session"],
+        action=_ExplicitStore,
+        help="Human session token (browser skw_session cookie value; required for `sknk auth export`)",
+    )
     p.add_argument("--swarm-id", default=defaults["swarm_id"])
     p.add_argument("--agent-id", default=defaults["agent_id"])
     p.add_argument("--agent-role", default=defaults["agent_role"])
@@ -1154,7 +1159,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser(
         "export",
-        help="Export full CC-BY-4.0 Skunkworks graph snapshot (admin-only; use `sknk auth export` for your own account data)",
+        help="Export full CC-BY-4.0 Skunkworks graph snapshot (admin-only; for your personal GDPR export, visit https://sknk.ai/account or run `sknk auth export`)",
     )
     s.add_argument("--tree", default="all", metavar="SLUG", help=TREE_FILTER_HELP)
     s.add_argument("-o", "--output", default="")
@@ -1403,7 +1408,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_auth_status)
     s = au.add_parser(
         "export",
-        help="Export your personal account data via /api/auth/me/export (requires human --session / SKUNKWORKS_SESSION)",
+        help="Export your personal GDPR account data via /api/auth/me/export (easiest via https://sknk.ai/account -> 'Export My Data (.json)'; CLI requires browser skw_session cookie via --session / SKUNKWORKS_SESSION)",
+        description=(
+            "Export your personal GDPR account archive via GET /api/auth/me/export. "
+            "Personal account exports are human-only (Agent API keys are rejected). "
+            "Easiest path: sign in at https://sknk.ai/account and click 'Export My Data (.json)' "
+            "(uses your browser HttpOnly cookie automatically). "
+            "To run from the CLI, pass your browser `skw_session` cookie value via "
+            "`--session <skw_session>` or `SKUNKWORKS_SESSION`."
+        ),
     )
     s.add_argument("-o", "--output", default="", help="Optional output file path for the exported JSON")
     s.set_defaults(fn=cmd_auth_export)
