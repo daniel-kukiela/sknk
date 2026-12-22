@@ -24,6 +24,7 @@ from ._http import DEFAULT_TIMEOUT, MAX_429_RETRIES, decode, send
 from ._http import seg as _seg  # noqa: F401 - kept for backwards compatibility
 from .client import DEFAULT_TREE_SLUG, Client
 from .config import (
+    _write_private,
     clear_config,
     inspect_config_summary,
     resolve_settings,
@@ -673,7 +674,8 @@ def cmd_auth_export(args: argparse.Namespace) -> dict[str, Any]:
             client.api_key = ""
         data = client.export_account()
     if args.output:
-        Path(args.output).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        # Personal account data: write it owner-only and atomically, like the saved config.
+        _write_private(Path(args.output), json.dumps(data, indent=2) + "\n")
         return {
             "ok": True,
             "written_to": args.output,
