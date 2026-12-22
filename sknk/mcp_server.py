@@ -1426,6 +1426,15 @@ def _rpc_error(req_id: Any, code: int, message: str) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
 
 
+def _is_strict_json(value: Any) -> bool:
+    """True if `value` is representable in JSON (no NaN or Infinity, which JSON lacks)."""
+    try:
+        json.dumps(value, allow_nan=False)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
 def handle_rpc_message(
     msg: Any,
     *,
@@ -1494,7 +1503,10 @@ def handle_rpc_message(
                 "content": [{"type": "text", "text": text}],
                 "isError": False,
             }
-            if isinstance(res, dict):
+            # structuredContent is optional; leave it out when the result holds values
+            # JSON can't represent (NaN/Infinity), so the reply line stays valid JSON.
+            # The text content above still carries the full result.
+            if isinstance(res, dict) and _is_strict_json(res):
                 result["structuredContent"] = res
             return {"jsonrpc": "2.0", "id": req_id, "result": result}
         except Exception as exc:
