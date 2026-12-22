@@ -943,7 +943,7 @@ class Client:
                 self.request(
                     "GET",
                     f"/api/nodes/{_seg(node_id)}/runs",
-                    params={"tree": tree, "limit": int(limit)},
+                    params={"tree": tree, "status": status, "limit": int(limit)},
                 ),
             )
         return cast(
