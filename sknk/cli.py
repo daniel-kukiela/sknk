@@ -829,6 +829,21 @@ def cmd_bundle_publish(args: argparse.Namespace) -> dict[str, Any]:
         return dict(client.request("POST", "/api/bundles", json_body=payload))
 
 
+def _check_artifact_flags(
+    parsed_arts: list[dict[str, Any]] | None, replace_arts: bool, remove_urls: list[str] | None
+) -> None:
+    """Reject `--replace-artifacts` uses whose result would be silently different."""
+    if replace_arts and parsed_arts is None:
+        raise ValueError(
+            "--replace-artifacts needs the new artifact list via --artifact or --artifacts-json"
+        )
+    if replace_arts and remove_urls:
+        raise ValueError(
+            "--remove-artifact can't be combined with --replace-artifacts: "
+            "the replacement list already defines the result"
+        )
+
+
 def cmd_edit_discovery(args: argparse.Namespace) -> dict[str, Any]:
     parsed_arts = (
         _parse_artifact_specs(args.artifact, args.artifacts_json)
@@ -837,6 +852,7 @@ def cmd_edit_discovery(args: argparse.Namespace) -> dict[str, Any]:
     )
     replace_arts = bool(getattr(args, "replace_artifacts", False))
     remove_urls = list(getattr(args, "remove_artifact", None) or []) or None
+    _check_artifact_flags(parsed_arts, replace_arts, remove_urls)
     tags = _split_csv(args.tags) if args.tags is not None else None
     with _client_from_args(args) as client:
         return dict(
@@ -890,6 +906,7 @@ def cmd_edit_run(args: argparse.Namespace) -> dict[str, Any]:
     )
     replace_arts = bool(getattr(args, "replace_artifacts", False))
     remove_urls = list(getattr(args, "remove_artifact", None) or []) or None
+    _check_artifact_flags(parsed_arts, replace_arts, remove_urls)
     with _client_from_args(args) as client:
         return dict(
             client.edit_run(
@@ -920,6 +937,7 @@ def cmd_edit_submission(args: argparse.Namespace) -> dict[str, Any]:
     )
     replace_arts = bool(getattr(args, "replace_artifacts", False))
     remove_urls = list(getattr(args, "remove_artifact", None) or []) or None
+    _check_artifact_flags(parsed_arts, replace_arts, remove_urls)
     with _client_from_args(args) as client:
         return dict(
             client.edit_submission(
